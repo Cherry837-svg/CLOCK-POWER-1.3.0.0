@@ -38,7 +38,7 @@ jobs:
           npx cap init "ClockPower" "com.clockpower.app" --web-dir="www"
           npx cap add android
 
-      - name: Включаем режим негаснущего экрана и доступ в сеть
+      - name: Включаем режим негаснущего экрана, сеть и исправляем конфликт Kotlin
         run: |
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
           sed -i 's/import com.getcapacitor.BridgeActivity;/import android.os.Bundle;\nimport android.view.WindowManager;\nimport com.getcapacitor.BridgeActivity;/g' $MAIN_ACTIVITY
@@ -46,6 +46,13 @@ jobs:
           
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' $MANIFEST
+
+          cat << 'EOF' >> android/app/build.gradle
+
+          dependencies {
+              implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+          }
+          EOF
 
       - name: Собираем APK
         run: |
