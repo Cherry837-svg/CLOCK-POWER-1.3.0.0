@@ -1,4 +1,4 @@
-  name: Build APK via Capacitor
+name: Build APK via Capacitor
 
 on:
   push:
