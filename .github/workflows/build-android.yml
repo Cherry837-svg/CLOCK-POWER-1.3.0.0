@@ -1,5 +1,4 @@
-
-name: Build APK via Capacitor
+  name: Build APK via Capacitor
 
 on:
   push:
@@ -19,27 +18,38 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Устанавливаем Java 17
+      - name: Устанавливаем Java 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
+
+      - name: Подготовка папки www
+        run: |
+          if [ ! -d "www" ]; then
+            mkdir -p www
+            find . -maxdepth 1 ! -name '.' ! -name 'www' ! -name '.git' ! -name '.github' -exec cp -r {} www/ \;
+          fi
 
       - name: Инициализируем Capacitor и создаем Android-проект
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "MyWebApp" "com.example.mywebapp" --web-dir="www"
+          npx cap init "ClockPower" "com.clockpower.app" --web-dir="www"
           npx cap add android
 
-      - name: Включаем режим негаснущего экрана (Keep Screen On)
+      - name: Включаем режим негаснущего экрана и доступ в сеть
         run: |
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
           sed -i 's/import com.getcapacitor.BridgeActivity;/import android.os.Bundle;\nimport android.view.WindowManager;\nimport com.getcapacitor.BridgeActivity;/g' $MAIN_ACTIVITY
           sed -i 's/public class MainActivity extends BridgeActivity {/public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);\n    }/g' $MAIN_ACTIVITY
+          
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' $MANIFEST
 
       - name: Собираем APK
         run: |
+          npx cap copy android
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -49,5 +59,3 @@ jobs:
         with:
           name: my-app-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-Onlayn
