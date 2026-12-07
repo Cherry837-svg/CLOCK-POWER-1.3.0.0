@@ -24,11 +24,22 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Подготовка папки www
+      - name: Подготовка папки www и включение viewport-fit=cover в HTML
         run: |
           if [ ! -d "www" ]; then
             mkdir -p www
             find . -maxdepth 1 ! -name '.' ! -name 'www' ! -name '.git' ! -name '.github' -exec cp -r {} www/ \;
+          fi
+
+          # Автоматически добавляем viewport-fit=cover в index.html, чтобы фон заходил под вырез камеры
+          if [ -f "www/index.html" ]; then
+            if grep -q "viewport-fit=" www/index.html; then
+              sed -i 's/viewport-fit=[^", ]*/viewport-fit=cover/g' www/index.html
+            elif grep -q 'name="viewport"' www/index.html; then
+              sed -i 's/name="viewport" content="\([^"]*\)"/name="viewport" content="\1, viewport-fit=cover"/g' www/index.html
+            else
+              sed -i 's/<head>/<head>\n<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">/g' www/index.html
+            fi
           fi
 
       - name: Инициализируем Capacitor и создаем Android-проект
@@ -38,7 +49,7 @@ jobs:
           npx cap init "ClockPower" "com.clockpower.app" --web-dir="www"
           npx cap add android
 
-      - name: Включаем полный экран (Immersive Mode), вырез камеры и негаснущий экран
+      - name: Делаем прозрачный статус-бар, чёрный фон и полный экран от края до края
         run: |
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
           cat << 'EOF' > $MAIN_ACTIVITY
@@ -47,7 +58,6 @@ jobs:
           import android.graphics.Color;
           import android.os.Build;
           import android.os.Bundle;
-          import android.view.View;
           import android.view.WindowManager;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
@@ -59,6 +69,10 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  
+                  // Прозрачные системные панели поверх чёрного фона приложения
+                  getWindow().setStatusBarColor(Color.TRANSPARENT);
+                  getWindow().setNavigationBarColor(Color.TRANSPARENT);
                   getWindow().getDecorView().setBackgroundColor(Color.BLACK);
 
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -84,6 +98,40 @@ jobs:
                   controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
               }
           }
+          EOF
+
+          STYLES_XML="android/app/src/main/res/values/styles.xml"
+          cat << 'EOF' > $STYLES_XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+                  <item name="colorPrimary">#000000</item>
+                  <item name="colorPrimaryDark">#000000</item>
+                  <item name="colorAccent">#000000</item>
+                  <item name="android:windowBackground">#000000</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+                  <item name="android:windowTranslucentStatus">false</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:windowBackground">#000000</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+
+              <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="android:background">#000000</item>
+                  <item name="android:windowBackground">#000000</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+          </resources>
           EOF
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
